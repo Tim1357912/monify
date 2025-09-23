@@ -1,0 +1,177 @@
+{
+  "product_name": "Family Finance Management App",
+  "version": "1.0",
+  "platforms": ["Android", "iOS"],
+  "architecture": "Offline-first with online sync",
+  "vision": "A long-term, trendy, and innovative family finance app that helps track, manage, and analyze financial activities for every family member, both offline and online, with permanent history.",
+  "goals": [
+    "Provide a complete family financial management system",
+    "Enable offline storage with online synchronization",
+    "Ensure permanent and historical record keeping",
+    "Deliver AI-powered insights and automation",
+    "Support both Android and iOS platforms"
+  ],
+  "personas": [
+    {
+      "role": "Admin",
+      "description": "Family head, manages budgets and monitors overall family finance."
+    },
+    {
+      "role": "Member",
+      "description": "Family member, records daily transactions and views budgets/goals."
+    }
+  ],
+  "features": {
+    "core": [
+      "User management with roles (Admin, Member)",
+      "Expense and income tracking",
+      "Budget management",
+      "Savings and goal management",
+      "Debt and loan tracking",
+      "Analytics and reports",
+      "Family sharing dashboard",
+      "Offline mode with online synchronization"
+    ],
+    "ai_innovations": [
+      "Automatic transaction categorization",
+      "Cashflow prediction",
+      "AI chatbot for financial queries",
+      "Smart personalized notifications"
+    ]
+  },
+  "functional_requirements": [
+    "Users can add, edit, and delete transactions",
+    "Admin can set family budgets and goals",
+    "App must function offline and sync when online",
+    "AI auto-categorizes transactions based on text",
+    "Reports can be exported as PDF or Excel"
+  ],
+  "non_functional_requirements": {
+    "performance": "App response < 2 seconds",
+    "scalability": "Support thousands of transactions per user",
+    "security": [
+      "Encrypted local storage (SQLite/Room/Hive)",
+      "TLS/SSL for all cloud communication"
+    ],
+    "compatibility": "Android 8+ and iOS 13+",
+    "maintainability": "Modular architecture (MVVM or Clean Architecture)"
+  },
+  "database": {
+    "offline": "SQLite or Hive (mobile local storage)",
+    "online": "PostgreSQL or Firestore (cloud database)",
+    "tables": {
+      "users": {
+        "fields": [
+          "id (UUID, PK)",
+          "name (String)",
+          "email (String)",
+          "role (String: admin/member)",
+          "auth_provider (String)",
+          "created_at (Date)",
+          "last_updated (Date)"
+        ]
+      },
+      "transactions": {
+        "fields": [
+          "id (UUID, PK)",
+          "user_id (UUID, FK)",
+          "type (String: income/expense)",
+          "category (String)",
+          "amount (Double)",
+          "description (String)",
+          "date (Date)",
+          "last_updated (Date)",
+          "synced (Boolean)"
+        ]
+      },
+      "budgets": {
+        "fields": [
+          "id (UUID, PK)",
+          "user_id (UUID, FK)",
+          "category (String)",
+          "amount (Double)",
+          "month (Date)",
+          "last_updated (Date)",
+          "synced (Boolean)"
+        ]
+      },
+      "goals": {
+        "fields": [
+          "id (UUID, PK)",
+          "user_id (UUID, FK)",
+          "goal_name (String)",
+          "target_amount (Double)",
+          "current_amount (Double)",
+          "deadline (Date)",
+          "last_updated (Date)",
+          "synced (Boolean)"
+        ]
+      },
+      "loans": {
+        "fields": [
+          "id (UUID, PK)",
+          "user_id (UUID, FK)",
+          "counterpart_name (String)",
+          "amount (Double)",
+          "type (String: debt/receivable)",
+          "due_date (Date)",
+          "status (String: pending/paid)",
+          "last_updated (Date)",
+          "synced (Boolean)"
+        ]
+      }
+    }
+  },
+  "api_spec": {
+    "auth": {
+      "POST /auth/register": "Register new user",
+      "POST /auth/login": "Login user",
+      "POST /auth/logout": "Logout user"
+    },
+    "users": {
+      "GET /users/{id}": "Retrieve user data",
+      "PUT /users/{id}": "Update user data",
+      "DELETE /users/{id}": "Delete user"
+    },
+    "transactions": {
+      "POST /transactions": "Add transaction",
+      "GET /transactions": "Retrieve transactions by user and month",
+      "PUT /transactions/{id}": "Update transaction",
+      "DELETE /transactions/{id}": "Delete transaction"
+    },
+    "budgets": {
+      "POST /budgets": "Set monthly budget",
+      "GET /budgets": "Retrieve budgets by user and month",
+      "PUT /budgets/{id}": "Update budget",
+      "DELETE /budgets/{id}": "Delete budget"
+    },
+    "goals": {
+      "POST /goals": "Create saving goal",
+      "GET /goals": "Retrieve goals by user",
+      "PUT /goals/{id}": "Update goal progress",
+      "DELETE /goals/{id}": "Delete goal"
+    },
+    "loans": {
+      "POST /loans": "Create debt/receivable",
+      "GET /loans": "Retrieve loans by user",
+      "PUT /loans/{id}": "Update loan status",
+      "DELETE /loans/{id}": "Delete loan"
+    },
+    "reports": {
+      "GET /reports/summary": "Summary by user and period",
+      "GET /reports/insights": "AI-powered insights",
+      "GET /reports/export": "Export report as PDF or Excel"
+    }
+  },
+  "sync_strategy": {
+    "offline_storage": "All records saved locally first",
+    "sync_trigger": "Automatic sync when online",
+    "conflict_resolution": "Last_updated timestamp wins"
+  },
+  "deliverables": [
+    "Mobile app (Android APK, iOS IPA)",
+    "Backend API (FastAPI/Node.js + PostgreSQL/Supabase)",
+    "Database schema (SQL + ERD)",
+    "Documentation (API spec + User manual)"
+  ]
+}

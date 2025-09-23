@@ -1,0 +1,217 @@
+Oke Gemini 🚀
+Sekarang aku bikinin **PRD versi lengkap & rapi** dengan format yang paling cocok untuk Agentic AI. Jadi, kalau PRD ini dikasih ke Agentic AI, dia bisa langsung “mencerna” kebutuhan & menghasilkan proyek mobile app (Android/iOS) + backend + database.
+
+Aku buat pakai struktur standar PRD modern: *Vision → Goals → Personas → Features → Functional Requirements → Non-Functional → Database → API → Deliverables.*
+
+---
+
+# 📑 Product Requirement Document (PRD)
+
+**Product Name**: Family Finance Management App
+**Version**: 1.0
+**Target Audience**: Family members (multi-user, multi-device, long-term usage)
+**Platforms**: Android, iOS (mobile-first), backend cloud API
+
+---
+
+## 1. Vision
+
+Aplikasi manajemen keuangan keluarga yang **trendy, canggih, inovatif, dan berorientasi jangka panjang**.
+Tujuan utama:
+
+* Mencatat pemasukan & pengeluaran secara detail.
+* Membuat budget & goal tabungan.
+* Memungkinkan seluruh anggota keluarga untuk berbagi data keuangan secara aman.
+* Memberikan **AI-driven insights** agar keuangan lebih sehat.
+* Menyediakan **offline-first** architecture (data tetap ada walau tanpa internet).
+
+---
+
+## 2. Goals & Objectives
+
+* Menjadi **aplikasi keuangan keluarga all-in-one**.
+* Memiliki **arsitektur hybrid offline-online** (data tersimpan lokal & sinkron ke cloud).
+* Menyediakan **riwayat transaksi permanen** (data bisa dilihat selamanya).
+* Memiliki fitur **AI inovatif**: auto-kategorisasi, prediksi cashflow, chatbot keuangan keluarga.
+* Bisa diakses **Android & iOS**.
+
+---
+
+## 3. User Personas
+
+1. **Admin (Kepala Keluarga)**
+
+   * Mengatur budget bulanan & aturan.
+   * Melihat laporan keseluruhan keluarga.
+2. **Member (Anggota Keluarga)**
+
+   * Input transaksi harian.
+   * Melihat progress budget & goal.
+
+---
+
+## 4. Key Features
+
+1. **User Management**
+
+   * Register/Login (Email, Google, Apple).
+   * Role-based access (Admin, Member).
+
+2. **Expense & Income Tracking**
+
+   * Input manual transaksi.
+   * Auto-tagging kategori dengan AI.
+   * Filter per kategori, bulan, user.
+
+3. **Budget Management**
+
+   * Budget bulanan per kategori.
+   * Progress bar real-time.
+   * Notifikasi overspending.
+
+4. **Savings & Goals**
+
+   * Buat tabungan dengan target.
+   * Progress tracking.
+
+5. **Debt & Loan Tracking**
+
+   * Catat utang/piutang antar anggota.
+   * Reminder jatuh tempo.
+
+6. **Analytics & Reports**
+
+   * Grafik interaktif (mingguan/bulanan/tahunan).
+   * Insight AI (misal: “Transport naik 20% bulan ini”).
+   * Export PDF/Excel.
+
+7. **Family Sharing**
+
+   * Dashboard kolektif seluruh keluarga.
+   * Perbandingan kontribusi pemasukan & pengeluaran.
+
+8. **Offline Mode & Sync**
+
+   * Simpan data lokal (SQLite/Hive).
+   * Sync otomatis ke cloud (Postgres/Firestore).
+   * Conflict resolution → last\_updated timestamp.
+
+---
+
+## 5. Functional Requirements
+
+* User bisa **menambah, mengedit, menghapus transaksi**.
+* Admin bisa **set budget & goal keluarga**.
+* Aplikasi bisa berjalan **offline** & sync otomatis saat online.
+* AI dapat **auto-kategorisasi transaksi**.
+* Laporan bisa di-export ke **PDF/Excel**.
+
+---
+
+## 6. Non-Functional Requirements
+
+* **Performance**: respon < 2 detik.
+* **Scalability**: support hingga ribuan transaksi per user.
+* **Security**:
+
+  * Data lokal terenkripsi (Encrypted SQLite).
+  * Cloud API TLS/SSL.
+* **Compatibility**: Android 8+ & iOS 13+.
+* **Maintainability**: Modular architecture (MVVM / Clean Arch).
+
+---
+
+## 7. Database Design
+
+**Offline (SQLite/Hive):**
+
+* `users (id, name, email, role, created_at, last_updated)`
+* `transactions (id, user_id, type, category, amount, description, date, last_updated, synced)`
+* `budgets (id, user_id, category, amount, month, last_updated, synced)`
+* `goals (id, user_id, goal_name, target_amount, current_amount, deadline, last_updated, synced)`
+* `loans (id, user_id, counterpart_name, amount, type, due_date, status, last_updated, synced)`
+
+**Online (Postgres/Firestore):**
+
+* Struktur sama dengan offline DB.
+* Sync via `sync_id` + `last_updated`.
+
+---
+
+## 8. API Specification (Backend)
+
+### Authentication
+
+* `POST /auth/register`
+* `POST /auth/login`
+* `POST /auth/logout`
+
+### Users
+
+* `GET /users/{id}`
+* `PUT /users/{id}`
+* `DELETE /users/{id}`
+
+### Transactions
+
+* `POST /transactions`
+* `GET /transactions?user_id&month`
+* `PUT /transactions/{id}`
+* `DELETE /transactions/{id}`
+
+### Budgets
+
+* `POST /budgets`
+* `GET /budgets?user_id&month`
+* `PUT /budgets/{id}`
+* `DELETE /budgets/{id}`
+
+### Goals
+
+* `POST /goals`
+* `GET /goals?user_id`
+* `PUT /goals/{id}`
+* `DELETE /goals/{id}`
+
+### Loans
+
+* `POST /loans`
+* `GET /loans?user_id`
+* `PUT /loans/{id}`
+* `DELETE /loans/{id}`
+
+### Reports
+
+* `GET /reports/summary?user_id&period`
+* `GET /reports/insights?user_id`
+* `GET /reports/export?user_id&format=pdf|excel`
+
+---
+
+## 9. AI Features (Inovasi)
+
+* **Auto-categorization** transaksi berbasis teks.
+* **AI Chatbot**: bisa tanya “Berapa total pengeluaran bulan ini?”.
+* **Cashflow Prediction** untuk bulan depan.
+* **Smart notification** → tips penghematan personal.
+
+---
+
+## 10. Deliverables
+
+* **Mobile App (Android APK, iOS IPA)**.
+* **Backend API (FastAPI/Node.js + PostgreSQL/Supabase)**.
+* **Database Schema (SQL + ERD)**.
+* **Documentation (API Spec, User Manual)**.
+
+---
+
+✨ Dengan PRD ini:
+
+* Agentic AI bisa langsung generate **Flutter/React Native app** yang berjalan di Android Studio & Xcode.
+* Bisa juga bikin **backend + DB schema**.
+* Semua kebutuhan inovatif (AI, offline sync, family sharing) sudah jelas ditulis.
+
+---
+
+Gemini, mau aku bikinin juga versi **JSON PRD format** (lebih machine-readable), biar Agentic AI lebih gampang langsung nge-parse & generate proyeknya?

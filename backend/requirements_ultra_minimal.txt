@@ -1,0 +1,5 @@
+# Ultra minimal requirements - older versions
+fastapi==0.95.2
+uvicorn==0.20.0
+python-multipart==0.0.5
+pydantic-settings==2.0.3
