@@ -2,6 +2,7 @@ from typing import Optional, List, Any
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from sqlalchemy.engine import Engine
 from datetime import datetime
 from typing import Any
 
@@ -52,8 +53,17 @@ class BudgetService(BaseService[Budget, dict, dict]):
         query = select(Budget).where(Budget.user_id == user_uuid)
         
         if month:
-            # Filter by YYYY-MM; use SQLite-compatible strftime
-            query = query.where(func.strftime('%Y-%m', Budget.month) == month)
+            # Portable month filtering: use SQLite strftime or PostgreSQL to_char
+            try:
+                # Access dialect name via session bind
+                dialect = self.db.bind.dialect.name  # type: ignore[attr-defined]
+            except Exception:
+                dialect = ""
+            if dialect.startswith('sqlite'):
+                query = query.where(func.strftime('%Y-%m', Budget.month) == month)
+            else:
+                # PostgreSQL & others supporting to_char
+                query = query.where(func.to_char(Budget.month, 'YYYY-MM') == month)
             
         query = query.offset(skip).limit(limit)
         result = await self.db.execute(query)
@@ -88,7 +98,20 @@ class BudgetService(BaseService[Budget, dict, dict]):
         budget = await self.get_user_budget(budget_id, user_id)
         if not budget:
             return None
-            
+        
+        # Normalize incoming fields similar to create()
+        # Allow 'month' as 'YYYY-MM' string
+        if 'month' in update_data and isinstance(update_data['month'], str):
+            try:
+                ym = datetime.strptime(update_data['month'], "%Y-%m")
+                update_data['month'] = ym.replace(day=1)
+            except Exception:
+                try:
+                    update_data['month'] = datetime.fromisoformat(update_data['month'])
+                except Exception:
+                    # leave as-is; DB may reject invalid type
+                    pass
+
         for field, value in update_data.items():
             if value is not None:
                 setattr(budget, field, value)

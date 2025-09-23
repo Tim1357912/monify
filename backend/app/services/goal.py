@@ -89,6 +89,17 @@ class GoalService(BaseService[Goal, dict, dict]):
         for field, value in update_data.items():
             if value is not None:
                 setattr(goal, field, value)
+
+        # Enforce logical bounds: 0 <= current_amount <= target_amount (if present)
+        try:
+            tgt = float(getattr(goal, 'target_amount', 0.0) or 0.0)
+            cur = float(getattr(goal, 'current_amount', 0.0) or 0.0)
+            if cur < 0.0:
+                goal.current_amount = 0.0
+            elif tgt > 0.0 and cur > tgt:
+                goal.current_amount = tgt
+        except Exception:
+            pass
                 
         await self.db.commit()
         await self.db.refresh(goal)

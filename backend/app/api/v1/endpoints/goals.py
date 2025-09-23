@@ -9,6 +9,7 @@ from app.core.security import get_current_active_user
 from app.models.user import User, UserRole
 from app.services.goal import GoalService
 from app.models.goal import Goal
+from app.services.accounting import get_user_total_balance
 
 class GoalCreate(BaseModel):
     goal_name: str
@@ -52,6 +53,7 @@ async def get_goals(
     
     return [{
         "id": str(goal.id),
+        "user_id": str(goal.user_id),
         "goal_name": goal.goal_name,
         "target_amount": float(goal.target_amount),
         "current_amount": float(goal.current_amount),
@@ -83,6 +85,7 @@ async def sync_goals(
     results = await goal_service.get_goals_since(effective_user_id, since)
     return [{
         "id": str(g.id),
+        "user_id": str(g.user_id),
         "goal_name": g.goal_name,
         "target_amount": float(g.target_amount),
         "current_amount": float(g.current_amount),
@@ -111,10 +114,18 @@ async def create_goal(
         "deadline": goal_data.deadline
     }
     
+    # Validate that initial saved/current_amount doesn't exceed total balance
+    if goal_dict["current_amount"] < 0:
+        raise HTTPException(status_code=400, detail="Current amount must be non-negative")
+    total_balance = await get_user_total_balance(db, current_user.id)
+    if goal_dict["current_amount"] > max(total_balance, 0.0):
+        raise HTTPException(status_code=400, detail="Saved amount exceeds available balance")
+
     goal = await goal_service.create_goal(goal_dict)
     
     return {
         "id": str(goal.id),
+        "user_id": str(goal.user_id),
         "goal_name": goal.goal_name,
         "target_amount": float(goal.target_amount),
         "current_amount": float(goal.current_amount),
@@ -147,6 +158,7 @@ async def get_goal(
     
     return {
         "id": str(goal.id),
+        "user_id": str(goal.user_id),
         "goal_name": goal.goal_name,
         "target_amount": float(goal.target_amount),
         "current_amount": float(goal.current_amount),
@@ -170,6 +182,22 @@ async def update_goal(
     # Convert to dict, excluding None values
     update_dict = {k: v for k, v in goal_data.dict().items() if v is not None}
     
+    # Fetch existing goal for validation context
+    existing = await goal_service.get_user_goal(goal_id, str(current_user.id))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Goal not found")
+
+    # If updating current_amount (savings), ensure it doesn't exceed available balance
+    if "current_amount" in update_dict and update_dict["current_amount"] is not None:
+        new_val = float(update_dict["current_amount"])
+        if new_val < 0:
+            raise HTTPException(status_code=400, detail="Current amount must be non-negative")
+        total_balance = await get_user_total_balance(db, current_user.id)
+        # When increasing savings, ensure the increment is <= available balance
+        delta = new_val - float(existing.current_amount or 0.0)
+        if delta > 0 and delta > max(total_balance, 0.0):
+            raise HTTPException(status_code=400, detail="Saved amount exceeds available balance")
+
     goal = await goal_service.update_user_goal(goal_id, str(current_user.id), update_dict)
     
     if not goal:
@@ -177,6 +205,7 @@ async def update_goal(
     
     return {
         "id": str(goal.id),
+        "user_id": str(goal.user_id),
         "goal_name": goal.goal_name,
         "target_amount": float(goal.target_amount),
         "current_amount": float(goal.current_amount),

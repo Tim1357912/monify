@@ -10,6 +10,7 @@ from app.schemas.transaction import Transaction, TransactionCreate, TransactionU
 from app.services.transaction import TransactionService
 from app.models.transaction import TransactionType as TxType
 from app.schemas.transaction import Transaction as TransactionSchema
+from app.services.accounting import get_user_total_balance
 from typing import Dict
 
 router = APIRouter()
@@ -33,6 +34,26 @@ async def create_transaction(
     # Add user_id to transaction data
     transaction_dict = transaction_data.model_dump()
     transaction_dict['user_id'] = str(current_user.id)
+    # Basic amount sanity
+    try:
+        amt = float(transaction_dict.get('amount') or 0.0)
+    except Exception:
+        amt = 0.0
+    if amt < 0:
+        raise HTTPException(status_code=400, detail="Amount must be non-negative")
+
+    # Validate expense against available balance
+    tx_type = transaction_dict.get('type')
+    try:
+        # If pydantic enum, keep as-is; if string, coerce by value/name
+        if isinstance(tx_type, str):
+            tx_type = TxType(tx_type) if tx_type in [e.value for e in TxType] else TxType[tx_type.upper()]
+    except Exception:
+        pass
+    if tx_type == TxType.EXPENSE:
+        current_balance = await get_user_total_balance(db, current_user.id)
+        if current_balance <= 0 or amt > current_balance:
+            raise HTTPException(status_code=400, detail="Insufficient balance for expense")
     
     try:
         transaction = await transaction_service.create_transaction(transaction_dict)
@@ -156,7 +177,38 @@ async def update_transaction(
 ):
     """Update a transaction"""
     transaction_service = TransactionService(db)
-    
+
+    # Pre-validate expense updates against available balance
+    existing = await transaction_service.get_user_transaction(transaction_id, str(current_user.id))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+
+    update_dict = transaction_data.model_dump(exclude_unset=True)
+    new_type = update_dict.get('type', existing.type)
+    try:
+        if isinstance(new_type, str):
+            new_type = TxType(new_type) if new_type in [e.value for e in TxType] else TxType[new_type.upper()]
+    except Exception:
+        pass
+    new_amount = update_dict.get('amount', existing.amount)
+    try:
+        new_amount = float(new_amount)
+    except Exception:
+        new_amount = float(existing.amount)
+    if new_amount < 0:
+        raise HTTPException(status_code=400, detail="Amount must be non-negative")
+
+    if new_type == TxType.EXPENSE:
+        current_balance = await get_user_total_balance(db, current_user.id)
+        effective_available = current_balance
+        try:
+            if existing.type == TxType.EXPENSE:
+                effective_available += float(existing.amount or 0.0)
+        except Exception:
+            pass
+        if effective_available <= 0 or new_amount > effective_available:
+            raise HTTPException(status_code=400, detail="Insufficient balance for expense update")
+
     transaction = await transaction_service.update_user_transaction(
         transaction_id=transaction_id,
         user_id=str(current_user.id),

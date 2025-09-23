@@ -57,10 +57,13 @@ class TransactionService(BaseService[Transaction, dict, dict]):
         db_obj = Transaction(**transaction_data)
         self.db.add(db_obj)
 
-        # Auto-adjust goal progress for EXPENSE transactions
+        # Auto-adjust goal progress for goal-linked transactions
+        # Convention: INCOME increases goal progress; EXPENSE decreases it
         try:
-            if db_obj.type == TransactionType.EXPENSE and getattr(db_obj, 'goal_id', None):
-                await self._apply_goal_delta(goal_id=db_obj.goal_id, user_id=db_obj.user_id, delta=abs(float(db_obj.amount or 0.0)))
+            if getattr(db_obj, 'goal_id', None):
+                amt = float(db_obj.amount or 0.0)
+                signed = amt if db_obj.type == TransactionType.INCOME else -amt
+                await self._apply_goal_delta(goal_id=db_obj.goal_id, user_id=db_obj.user_id, delta=signed)
         except Exception:
             # Be resilient: don't fail transaction creation due to progress side-effect
             pass
@@ -195,20 +198,30 @@ class TransactionService(BaseService[Transaction, dict, dict]):
         # Adjust goal progress deltas before commit
         try:
             user_uuid = self._to_uuid(user_id)
+            # Helper to compute signed contribution (INCOME +, EXPENSE -)
+            def contrib(t_type, amount):
+                if t_type == TransactionType.INCOME:
+                    return abs(amount)
+                if t_type == TransactionType.EXPENSE:
+                    return -abs(amount)
+                return 0.0
+
             # Same goal id case
             if old_goal_id == new_goal_id:
                 if new_goal_id is not None:
-                    old_contrib = old_amount if old_type == TransactionType.EXPENSE else 0.0
-                    new_contrib = new_amount if new_type == TransactionType.EXPENSE else 0.0
+                    old_contrib = contrib(old_type, old_amount)
+                    new_contrib = contrib(new_type, new_amount)
                     delta = new_contrib - old_contrib
                     if abs(delta) > 0:
                         await self._apply_goal_delta(goal_id=new_goal_id, user_id=user_uuid, delta=delta)
             else:
                 # Different goal or clearing goal
-                if old_goal_id is not None and old_type == TransactionType.EXPENSE:
-                    await self._apply_goal_delta(goal_id=old_goal_id, user_id=user_uuid, delta=-abs(old_amount))
-                if new_goal_id is not None and new_type == TransactionType.EXPENSE:
-                    await self._apply_goal_delta(goal_id=new_goal_id, user_id=user_uuid, delta=abs(new_amount))
+                if old_goal_id is not None:
+                    # Reverse old contribution
+                    await self._apply_goal_delta(goal_id=old_goal_id, user_id=user_uuid, delta=-contrib(old_type, old_amount))
+                if new_goal_id is not None:
+                    # Apply new contribution
+                    await self._apply_goal_delta(goal_id=new_goal_id, user_id=user_uuid, delta=contrib(new_type, new_amount))
         except Exception:
             # Do not fail the update due to side-effect
             pass
@@ -223,10 +236,13 @@ class TransactionService(BaseService[Transaction, dict, dict]):
         if not transaction:
             return False
 
-        # Adjust goal progress for EXPENSE transactions before deletion
+        # Reverse goal contribution before deletion
         try:
-            if transaction.type == TransactionType.EXPENSE and getattr(transaction, 'goal_id', None):
-                await self._apply_goal_delta(goal_id=transaction.goal_id, user_id=self._to_uuid(user_id), delta=-abs(float(transaction.amount or 0.0)))
+            if getattr(transaction, 'goal_id', None):
+                amt = float(transaction.amount or 0.0)
+                # Contribution was: INCOME +amt, EXPENSE -amt; reverse it here
+                delta = -amt if transaction.type == TransactionType.INCOME else +amt
+                await self._apply_goal_delta(goal_id=transaction.goal_id, user_id=self._to_uuid(user_id), delta=delta)
         except Exception:
             pass
 
@@ -235,7 +251,7 @@ class TransactionService(BaseService[Transaction, dict, dict]):
         return True
 
     async def _apply_goal_delta(self, goal_id: uuid.UUID, user_id: uuid.UUID, delta: float) -> bool:
-        """Apply a delta to a user's goal current_amount, clamped to >= 0.0."""
+        """Apply a delta to a user's goal current_amount, clamped to [0, target_amount]."""
         try:
             # Ensure UUID types
             gid = self._to_uuid(goal_id)
@@ -250,9 +266,12 @@ class TransactionService(BaseService[Transaction, dict, dict]):
             return False
 
         current = float(goal.current_amount or 0.0)
+        target = float(getattr(goal, 'target_amount', 0.0) or 0.0)
         new_val = current + float(delta)
         if new_val < 0.0:
             new_val = 0.0
+        if target > 0.0 and new_val > target:
+            new_val = target
         goal.current_amount = new_val
         # goal will be persisted on outer commit
         return True

@@ -30,11 +30,19 @@ class ReportService:
         # Normalize user_id to UUID (strict)
         user_uuid = self._to_uuid(user_id)
         # Calculate date range
-        end_date = datetime.now()
+        now = datetime.now()
+        end_date = now
         if period == "week":
             start_date = end_date - timedelta(days=7)
         elif period == "month":
-            start_date = end_date - timedelta(days=30)
+            # Use calendar month boundaries to match UI label "This Month"
+            start_date = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            # first day of next month minus a microsecond
+            if now.month == 12:
+                next_month = now.replace(year=now.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            else:
+                next_month = now.replace(month=now.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            end_date = next_month - timedelta(microseconds=1)
         elif period == "year":
             start_date = end_date - timedelta(days=365)
         else:
@@ -60,8 +68,10 @@ class ReportService:
         expense_result = await self.db.execute(expense_query)
         total_expense = expense_result.scalar() or 0.0
         
-        # Calculate balance
+        # Calculate balance and clamp to >= 0 if enforcing non-negative balances in UI logic
         balance = total_income - total_expense
+        if balance < 0:
+            balance = 0.0
         
         # Get top expense categories
         category_query = select(
@@ -94,9 +104,21 @@ class ReportService:
         current_month = datetime.now().strftime("%Y-%m")
         
         # Get budgets for current month
+        # Portable month filter for budgets
+        try:
+            dialect = self.db.bind.dialect.name  # type: ignore[attr-defined]
+        except Exception:
+            dialect = ""
+        if dialect.startswith('sqlite'):
+            month_expr = func.strftime('%Y-%m', Budget.month)
+            tx_month_expr = func.strftime('%Y-%m', Transaction.date)
+        else:
+            month_expr = func.to_char(Budget.month, 'YYYY-MM')
+            tx_month_expr = func.to_char(Transaction.date, 'YYYY-MM')
+
         budget_query = select(Budget).where(
             Budget.user_id == user_uuid,
-            func.strftime('%Y-%m', Budget.month) == current_month
+            month_expr == current_month
         )
         budget_result = await self.db.execute(budget_query)
         budgets = budget_result.scalars().all()
@@ -108,7 +130,7 @@ class ReportService:
                 Transaction.user_id == user_uuid,
                 Transaction.category == budget.category,
                 Transaction.type == TransactionType.EXPENSE,
-                func.strftime('%Y-%m', Transaction.date) == current_month
+                tx_month_expr == current_month
             )
             expense_result = await self.db.execute(expense_query)
             spent = expense_result.scalar() or 0.0
